@@ -5,6 +5,20 @@
 
 A deterministic supply-chain simulation and operations analytics platform for three warehouses, 30 SKUs, and five suppliers. Milestone 8B adds preserved simulation-run history, controlled baseline-versus-scenario pairs, run-scoped analytics, and recovery-time analysis.
 
+## Screenshots
+
+**Operations Control Tower**: network KPIs and fill-rate trend during a simulated supplier shutdown and demand spike
+
+![Control Tower overview](docs/images/control-tower-overview.png)
+
+**Daily cost composition**: shortage cost spikes as stockouts build, then recovers
+
+![Daily cost composition](docs/images/cost-composition.png)
+
+**SKU stockout heatmap**: top 20 SKUs by stockout units, colored by fill rate
+
+![SKU stockout heatmap](docs/images/sku-stockout-heatmap.png)
+
 ## Architecture
 
 1. **Simulation engine** generates demand, fulfillment, stockouts, transfers, purchase orders, receipts, and costs. Accepts a `DisruptionConfig` for supplier shutdowns, demand spikes, and transfer delays.

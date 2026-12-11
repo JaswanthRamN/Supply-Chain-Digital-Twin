@@ -7,6 +7,10 @@ A deterministic supply-chain simulation and operations analytics platform for th
 
 ## Screenshots
 
+**Disruption replay**: share of orders filled on time, normal operations vs. a supplier shutdown plus demand spike (same 60 days, same seed)
+
+![Animated fill-rate comparison](docs/images/fill-rate-animation.gif)
+
 **Operations Control Tower**: network KPIs and fill-rate trend during a simulated supplier shutdown and demand spike
 
 ![Control Tower overview](docs/images/control-tower-overview.png)

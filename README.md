@@ -19,6 +19,22 @@ A deterministic supply-chain simulation and operations analytics platform for th
 
 ![SKU stockout heatmap](docs/images/sku-stockout-heatmap.png)
 
+## Key findings
+
+Controlled comparison over the same 60-day window and seed (42): a baseline run vs. the `supplier-2-shutdown-plus-demand-spike` scenario, in which supplier 2 is offline from Jan 10 to Jan 30 and demand doubles from Jan 15 to Jan 25. Simulated network, not a real company.
+
+| KPI | Baseline | Disruption | Change |
+| --- | ---: | ---: | ---: |
+| Fill rate | 99.3% | 84.7% | −14.6 pts |
+| Stockout units | 309 | 8,330 | +8,021 |
+| Shortage cost | $2.3K | $62.5K | +$60.2K |
+| Total cost | $33.3K | $96.1K | +$62.9K |
+| Recovery time | – | 12 days | – |
+
+- **Shortages, not holding, drive cost.** Total cost nearly tripled, and almost all of the increase is shortage cost. Holding cost actually fell as inventory drained.
+- **It's a network-wide supply shock.** All three warehouses dropped to 83.5–86.1% fill rate, with West the lowest, so no single site explains the loss.
+- **What it means:** extra safety stock or a second source for supplier-2 SKUs costs far less than the shortages the disruption creates.
+
 ## Architecture
 
 1. **Simulation engine** generates demand, fulfillment, stockouts, transfers, purchase orders, receipts, and costs. Accepts a `DisruptionConfig` for supplier shutdowns, demand spikes, and transfer delays.

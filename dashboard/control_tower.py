@@ -7,21 +7,42 @@ import requests
 import streamlit as st
 
 API = os.getenv("API_BASE_URL", "http://localhost:8000")
+# Demo mode runs the FastAPI app in-process on a local SQLite file, so the
+# dashboard can be hosted on its own (e.g. Streamlit Community Cloud).
+DEMO_MODE = os.getenv("DEMO_MODE") == "1"
 st.set_page_config(page_title="Operations Control Tower", layout="wide")
 st.title("Supply Chain Operations Control Tower")
+
+if DEMO_MODE:
+    from dashboard.demo import get_client
+
+    st.info(
+        "Live demo on synthetic data: a baseline run and a supplier-shutdown + demand-spike "
+        "scenario are preloaded. Use the sidebar to run your own scenarios.",
+        icon="ℹ️",
+    )
+
+
+def _request(method: str, path: str, **kwargs):
+    if DEMO_MODE:
+        response = get_client().request(method, path, **kwargs)
+        if response.status_code >= 400:
+            raise requests.HTTPError(f"{response.status_code} error for {path}: {response.text[:200]}")
+        return response.json()
+    response = requests.request(method, f"{API}{path}", **kwargs)
+    response.raise_for_status()
+    return response.json()
 
 
 @st.cache_data(ttl=30)
 def get(path: str):
-    response = requests.get(f"{API}{path}", timeout=15)
-    response.raise_for_status()
-    return response.json()
+    return _request("GET", path, timeout=15) if not DEMO_MODE else _request("GET", path)
 
 
 def post(path: str, json: dict | None = None, params: dict | None = None):
-    response = requests.post(f"{API}{path}", json=json, params=params, timeout=60)
-    response.raise_for_status()
-    return response.json()
+    if DEMO_MODE:
+        return _request("POST", path, json=json, params=params)
+    return _request("POST", path, json=json, params=params, timeout=60)
 
 
 # ── Sidebar: Simulation controls ─────────────────────────────────────────────

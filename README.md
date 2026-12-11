@@ -82,6 +82,14 @@ uvicorn app.main:app --reload
 streamlit run dashboard/control_tower.py
 ```
 
+## Hosted demo mode
+
+`streamlit_app.py` runs the Control Tower without a separate API server: it starts the FastAPI app in-process on a temporary SQLite database and preloads a 60-day baseline plus the supplier-shutdown + demand-spike scenario (first load takes about 20 seconds). This is the entry point for Streamlit Community Cloud.
+
+```bash
+streamlit run streamlit_app.py
+```
+
 ## API endpoints
 
 | Method | Path | Description |

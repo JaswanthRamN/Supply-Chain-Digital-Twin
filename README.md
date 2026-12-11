@@ -1,6 +1,7 @@
-# AI-Powered Supply Chain Digital Twin
+# Supply Chain Digital Twin
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Live demo](https://img.shields.io/badge/Live_demo-Streamlit-FF4B4B?logo=streamlit&logoColor=white)](https://jaswanth-supply-chain-twin.streamlit.app)
 [![CI](https://github.com/JaswanthRamN/supply-chain-digital-twin/actions/workflows/ci.yml/badge.svg)](https://github.com/JaswanthRamN/supply-chain-digital-twin/actions/workflows/ci.yml)
 
 A deterministic supply-chain simulation and operations analytics platform for three warehouses, 30 SKUs, and five suppliers. Milestone 8B adds preserved simulation-run history, controlled baseline-versus-scenario pairs, run-scoped analytics, and recovery-time analysis.

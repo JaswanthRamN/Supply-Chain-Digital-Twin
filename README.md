@@ -26,19 +26,31 @@ A deterministic supply-chain simulation and operations analytics platform for th
 
 ## Key findings
 
-Controlled comparison over the same 60-day window and seed (42): a baseline run vs. the `supplier-2-shutdown-plus-demand-spike` scenario, in which supplier 2 is offline from Jan 10 to Jan 30 and demand doubles from Jan 15 to Jan 25. Simulated network, not a real company.
+Mean of 30 seeds over a 60-day window. In the disruption, supplier 2 is offline from Jan 10 to Jan 30 and demand doubles from Jan 15 to Jan 25. Simulated network, not a real company.
 
-| KPI | Baseline | Disruption | Change |
-| --- | ---: | ---: | ---: |
-| Fill rate | 99.3% | 84.7% | −14.6 pts |
-| Stockout units | 309 | 8,330 | +8,021 |
-| Shortage cost | $2.3K | $62.5K | +$60.2K |
-| Total cost | $33.3K | $96.1K | +$62.9K |
-| Recovery time | – | 12 days | – |
+| Policy | Fill rate (min-max) | Stockout units | Total cost | Avg inventory value | Recovered |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline (no disruption) | 99.1% (98.5%-99.4%) | 423 | $34.0K | $148K | - |
+| Safety stock x3, no disruption | 99.1% (98.7%-99.4%) | 409 | $38.1K | $194K | - |
+| Disruption, no action | 85.0% (83.7%-86.3%) | 8,151 | $94.3K | $124K | 29/30, median 10d |
+| Safety stock x2 | 86.7% (85.9%-87.6%) | 7,241 | $88.9K | $139K | 30/30, median 9d |
+| Safety stock x3 | 88.5% (87.7%-89.8%) | 6,257 | $83.3K | $156K | 30/30, median 8.5d |
+| Backup supplier | 88.9% (88.0%-89.9%) | 6,018 | $99.2K | $127K | 30/30, median 8d |
+| Safety stock x2 + backup | 91.7% (90.6%-92.7%) | 4,521 | $90.0K | $148K | 30/30, median 5d |
 
-- **Shortages, not holding, drive cost.** Total cost nearly tripled, and almost all of the increase is shortage cost. Holding cost actually fell as inventory drained.
-- **It's a network-wide supply shock.** All three warehouses dropped to 83.5–86.1% fill rate, with West the lowest, so no single site explains the loss.
-- **What it means:** extra safety stock or a second source for supplier-2 SKUs costs far less than the shortages the disruption creates.
+- **The disruption is expensive.** Fill rate drops about 14 points and total cost rises about $60K.
+- **Triple safety stock on supplier-2 SKUs is the cheapest response.** It saves about $11K in the disruption and costs about $4K in a normal period, so on modeled cost it pays off only if such a disruption has better than roughly a 37% chance per 60-day window. It also raises average inventory value by about $46K in a normal period, and capital cost is not modeled.
+- **A backup supplier buys service, not savings.** It lifts fill rate about 4 points but adds about $5K, at an assumed 15% price premium and 7-day lead time.
+- **Combining them gives the best service tested:** 91.7% fill rate and median recovery in 5 days, for about $4K less than doing nothing.
+- No tested policy gets close to the 99% baseline.
+
+Recovery means fill rate is at or above the same-day baseline for 3 days in a row. Raw results are in `docs/mitigation_study.csv`. To reproduce (takes several minutes):
+
+```bash
+python -m scripts.mitigation_study --seeds 30
+```
+
+The screenshots above come from an earlier single-seed run.
 
 ## Architecture
 
@@ -163,7 +175,7 @@ make lint    # ruff check .
 pytest -q
 ```
 
-43 tests covering simulation, run-history isolation, recovery analytics, disruption engine, API endpoints, and edge cases.
+47 tests covering simulation, run-history isolation, recovery analytics, disruption engine, API endpoints, and edge cases.
 
 ## License
 

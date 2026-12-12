@@ -4,7 +4,7 @@ from app.services.scenario import _recovery_days
 from app.simulator.disruptions import DemandSpike, DisruptionConfig
 
 
-def test_recovery_days_is_first_post_disruption_day_at_baseline_fill_rate():
+def test_recovery_days_counts_to_start_of_sustained_recovery():
     disruptions = DisruptionConfig(
         demand_spikes=[
             DemandSpike(
@@ -19,12 +19,16 @@ def test_recovery_days_is_first_post_disruption_day_at_baseline_fill_rate():
         {"kpi_date": "2026-01-02", "fill_rate": 0.95},
         {"kpi_date": "2026-01-03", "fill_rate": 0.95},
         {"kpi_date": "2026-01-04", "fill_rate": 0.95},
+        {"kpi_date": "2026-01-05", "fill_rate": 0.95},
+        {"kpi_date": "2026-01-06", "fill_rate": 0.95},
     ]
     scenario = [
         {"kpi_date": "2026-01-01", "fill_rate": 0.70},
         {"kpi_date": "2026-01-02", "fill_rate": 0.75},
         {"kpi_date": "2026-01-03", "fill_rate": 0.90},
         {"kpi_date": "2026-01-04", "fill_rate": 0.96},
+        {"kpi_date": "2026-01-05", "fill_rate": 0.96},
+        {"kpi_date": "2026-01-06", "fill_rate": 0.96},
     ]
 
     assert _recovery_days(baseline, scenario, disruptions) == 2

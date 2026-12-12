@@ -11,6 +11,8 @@ from app.db.models import DailyNetworkKPI, ScenarioRun, SimulationRun
 from app.simulator.disruptions import DisruptionConfig
 from app.simulator.engine import DigitalTwinSimulator
 
+RECOVERY_STREAK_DAYS = 3
+
 
 def _kpi_snapshot(db: Session, run_id: str) -> list[dict]:
     rows = db.scalars(
@@ -58,7 +60,11 @@ def _recovery_days(
     scenario_kpis: list[dict],
     disruptions: DisruptionConfig,
 ) -> int | None:
-    """Days after the disruption window until scenario fill rate reaches baseline."""
+    """Days after the disruption window until fill rate is back at baseline and stays there.
+
+    Returns the first day of the first run of ``RECOVERY_STREAK_DAYS`` consecutive
+    days at or above baseline, or None if that never happens inside the window.
+    """
     disruption_end = _disruption_end(disruptions)
     if disruption_end is None:
         return 0
@@ -67,13 +73,18 @@ def _recovery_days(
         date.fromisoformat(row["kpi_date"]): float(row["fill_rate"])
         for row in baseline_kpis
     }
+    streak: list[date] = []
     for row in scenario_kpis:
         day = date.fromisoformat(row["kpi_date"])
         if day <= disruption_end:
             continue
         baseline_fill = baseline_by_date.get(day)
         if baseline_fill is not None and float(row["fill_rate"]) >= baseline_fill:
-            return (day - disruption_end).days
+            streak.append(day)
+            if len(streak) == RECOVERY_STREAK_DAYS:
+                return (streak[0] - disruption_end).days
+        else:
+            streak = []
     return None
 
 

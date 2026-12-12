@@ -53,6 +53,11 @@ def scoped(path: str) -> str:
     return f"{path}{'&' if '?' in path else '?'}run_id={run_id}"
 
 
+@st.cache_data(ttl=600, show_spinner="Checking alerts and simulating responses…")
+def assess_live():
+    return _request("GET", "/live/assess", **({} if DEMO_MODE else {"timeout": 90}))
+
+
 # ── Sidebar: Simulation controls ─────────────────────────────────────────────
 with st.sidebar:
     if DEMO_MODE and st.session_state.get("run_id") and st.button("↩ Back to the preloaded scenario"):
@@ -145,6 +150,30 @@ try:
     if not summary:
         st.info("No simulation data yet. Run a simulation from the sidebar.")
         st.stop()
+
+    # ── Live weather risk ─────────────────────────────────────────────────────
+    with st.expander("Live weather risk"):
+        st.caption(
+            "Real National Weather Service alerts at illustrative site locations. "
+            "The network is simulated and the alert-to-disruption mapping is an assumption."
+        )
+        if st.button("Check current alerts"):
+            st.session_state["show_live"] = True
+        if st.session_state.get("show_live"):
+            try:
+                live = assess_live()
+                if live["unchecked_sites"]:
+                    st.warning("Could not check: " + "; ".join(live["unchecked_sites"]))
+                if not live["alerts"]:
+                    st.success("No severe or extreme alerts at the sites checked.")
+                else:
+                    st.dataframe(pd.DataFrame(live["alerts"]), use_container_width=True)
+                    table = pd.DataFrame(live["comparison"])
+                    table["fill_rate"] = (table["fill_rate"] * 100).round(1)
+                    st.dataframe(table, use_container_width=True)
+                    st.caption("30 simulated days, one seed; alerts applied from day 8.")
+            except requests.RequestException as exc:
+                st.error(f"Live check failed: {exc}")
 
     # ── KPI headline metrics ──────────────────────────────────────────────────
     c1, c2, c3, c4 = st.columns(4)

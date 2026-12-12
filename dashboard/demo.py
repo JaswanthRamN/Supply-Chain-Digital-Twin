@@ -18,7 +18,8 @@ DEMO_SCENARIO = {
 
 @st.cache_resource(show_spinner="Setting up the demo database (first load takes a moment)…")
 def get_client():
-    db_path = os.path.join(tempfile.gettempdir(), "supply_chain_demo.db")
+    # A new database per process, so a restart never serves results from older code.
+    db_path = os.path.join(tempfile.mkdtemp(prefix="supply_chain_demo_"), "demo.db")
     os.environ.setdefault("DATABASE_URL", f"sqlite:///{db_path}")
 
     from fastapi.testclient import TestClient
@@ -32,3 +33,9 @@ def get_client():
         client.post("/simulation/run", params={"days": 60, "seed": 42, "start_date": "2026-01-01"}).raise_for_status()
         client.post("/simulation/scenario", json=DEMO_SCENARIO).raise_for_status()
     return client
+
+
+def preloaded_run_id() -> str:
+    """Scenario run every visitor starts on, whatever others have run since."""
+    scenarios = get_client().get("/simulation/scenarios").json()
+    return min(scenarios, key=lambda item: item["id"])["scenario_run_id"]

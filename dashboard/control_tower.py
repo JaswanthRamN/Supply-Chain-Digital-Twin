@@ -14,7 +14,7 @@ st.set_page_config(page_title="Operations Control Tower", layout="wide")
 st.title("Supply Chain Operations Control Tower")
 
 if DEMO_MODE:
-    from dashboard.demo import get_client
+    from dashboard.demo import get_client, preloaded_run_id
 
     st.info(
         "Live demo on synthetic data: a baseline run and a supplier-shutdown + demand-spike "
@@ -45,8 +45,19 @@ def post(path: str, json: dict | None = None, params: dict | None = None):
     return _request("POST", path, json=json, params=params, timeout=60)
 
 
+def scoped(path: str) -> str:
+    """Pin demo visitors to their own run; outside demo mode the API picks the latest."""
+    if not DEMO_MODE:
+        return path
+    run_id = st.session_state.get("run_id") or preloaded_run_id()
+    return f"{path}{'&' if '?' in path else '?'}run_id={run_id}"
+
+
 # ── Sidebar: Simulation controls ─────────────────────────────────────────────
 with st.sidebar:
+    if DEMO_MODE and st.session_state.get("run_id") and st.button("↩ Back to the preloaded scenario"):
+        del st.session_state["run_id"]
+        st.rerun()
     st.header("Run Simulation")
     sim_days = st.number_input("Days", min_value=1, max_value=365, value=30)
     sim_seed = st.number_input("Seed", value=42)
@@ -58,6 +69,7 @@ with st.sidebar:
                 params={"days": sim_days, "seed": sim_seed, "start_date": str(sim_start)},
             )
             st.success(f"Simulation complete: {result['start_date']} → {result['end_date']}")
+            st.session_state["run_id"] = result["run_id"]
             st.cache_data.clear()
             st.rerun()
         except requests.RequestException as exc:
@@ -121,6 +133,7 @@ with st.sidebar:
                 f"Δ cost: {result.get('delta_total_cost', 0)}, "
                 f"recovery: {recovery_text}"
             )
+            st.session_state["run_id"] = result["scenario_run_id"]
             st.cache_data.clear()
             st.rerun()
         except requests.RequestException as exc:
@@ -128,7 +141,7 @@ with st.sidebar:
 
 # ── Main dashboard ────────────────────────────────────────────────────────────
 try:
-    summary = get("/kpis/summary")
+    summary = get(scoped("/kpis/summary"))
     if not summary:
         st.info("No simulation data yet. Run a simulation from the sidebar.")
         st.stop()
@@ -141,13 +154,14 @@ try:
     c4.metric("Daily total cost", f"${float(summary['total_cost']):,.0f}")
 
     # ── Date range filter ────────────────────────────────────────────────────
-    network_df = pd.DataFrame(get("/kpis/network"))
+    network_df = pd.DataFrame(get(scoped("/kpis/network")))
     network_df["kpi_date"] = pd.to_datetime(network_df["kpi_date"])
     min_date = network_df["kpi_date"].min().date()
     max_date = network_df["kpi_date"].max().date()
     col_l, col_r = st.columns(2)
-    date_from = col_l.date_input("From", value=min_date, min_value=min_date, max_value=max_date, key="df")
-    date_to = col_r.date_input("To", value=max_date, min_value=min_date, max_value=max_date, key="dt")
+    span = f"{min_date}-{max_date}"
+    date_from = col_l.date_input("From", value=min_date, min_value=min_date, max_value=max_date, key=f"df-{span}")
+    date_to = col_r.date_input("To", value=max_date, min_value=min_date, max_value=max_date, key=f"dt-{span}")
     mask = (network_df["kpi_date"].dt.date >= date_from) & (network_df["kpi_date"].dt.date <= date_to)
     net = network_df[mask]
 
@@ -170,7 +184,7 @@ try:
     # ── Per-warehouse fill rate ───────────────────────────────────────────────
     st.subheader("Warehouse Fill Rate Trends")
     wh_df = pd.DataFrame(
-        get(f"/kpis/warehouse?date_from={date_from}&date_to={date_to}")
+        get(scoped(f"/kpis/warehouse?date_from={date_from}&date_to={date_to}"))
     )
     if not wh_df.empty:
         dims = get("/dimensions")
@@ -192,7 +206,7 @@ try:
 
     # ── SKU stockout heatmap ──────────────────────────────────────────────────
     st.subheader("SKU Stockout Heatmap")
-    sku_kpis = pd.DataFrame(get("/kpis/sku"))
+    sku_kpis = pd.DataFrame(get(scoped("/kpis/sku")))
     if not sku_kpis.empty:
         sku_kpis["fill_rate_pct"] = sku_kpis["fill_rate"] * 100
         fig_heat = px.bar(
@@ -208,7 +222,7 @@ try:
 
     # ── Supplier performance ──────────────────────────────────────────────────
     st.subheader("Supplier Performance")
-    sup_kpis = pd.DataFrame(get("/kpis/supplier"))
+    sup_kpis = pd.DataFrame(get(scoped("/kpis/supplier")))
     if not sup_kpis.empty:
         sup_kpis["delay_rate_pct"] = sup_kpis["delay_rate"] * 100
         sup_cols = [
@@ -222,7 +236,7 @@ try:
 
     # ── Low stock alerts ─────────────────────────────────────────────────────
     st.subheader("Low Stock Alerts")
-    low_stock = pd.DataFrame(get("/inventory/low-stock"))
+    low_stock = pd.DataFrame(get(scoped("/inventory/low-stock")))
     if low_stock.empty:
         st.success("No low-stock items on the latest snapshot date.")
     else:
@@ -284,7 +298,7 @@ try:
     event_path = "/events?limit=200"
     if selected_event_type != "ALL":
         event_path += f"&event_type={selected_event_type}"
-    events_df = pd.DataFrame(get(event_path))
+    events_df = pd.DataFrame(get(scoped(event_path)))
     st.subheader("Recent exceptions and events")
     st.dataframe(events_df, use_container_width=True)
 

@@ -50,8 +50,6 @@ Recovery means fill rate is at or above the same-day baseline for 3 days in a ro
 python -m scripts.mitigation_study --seeds 30
 ```
 
-The screenshots above come from an earlier single-seed run.
-
 ## Architecture
 
 1. **Simulation engine** generates demand, fulfillment, stockouts, transfers, purchase orders, receipts, and costs. Accepts a `DisruptionConfig` for supplier shutdowns, demand spikes, and transfer delays.
@@ -97,7 +95,7 @@ streamlit run dashboard/control_tower.py
 
 ## Hosted demo mode
 
-`streamlit_app.py` runs the Control Tower without a separate API server: it starts the FastAPI app in-process on a temporary SQLite database and preloads a 60-day baseline plus the supplier-shutdown + demand-spike scenario (first load takes about 20 seconds). This is the entry point for Streamlit Community Cloud.
+`streamlit_app.py` runs the Control Tower without a separate API server: it starts the FastAPI app in-process on a temporary SQLite database and preloads a 60-day baseline plus the supplier-shutdown + demand-spike scenario (first load takes about 20 seconds). This is the entry point for Streamlit Community Cloud. Each process gets a fresh database, and every visitor starts on the preloaded scenario until they run their own.
 
 ```bash
 streamlit run streamlit_app.py
@@ -175,7 +173,7 @@ make lint    # ruff check .
 pytest -q
 ```
 
-47 tests covering simulation, run-history isolation, recovery analytics, disruption engine, API endpoints, and edge cases.
+48 tests covering simulation, run-history isolation, recovery analytics, disruption engine, API endpoints, and edge cases.
 
 ## License
 

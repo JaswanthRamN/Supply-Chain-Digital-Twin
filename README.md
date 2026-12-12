@@ -50,6 +50,12 @@ Recovery means fill rate is at or above the same-day baseline for 3 days in a ro
 python -m scripts.mitigation_study --seeds 30
 ```
 
+## Live weather risk
+
+The dashboard can check active [National Weather Service](https://www.weather.gov/documentation/services-web-api) alerts at eight sites (also `GET /live/assess`). A severe or extreme alert at a supplier stops new orders until the alert ends (1 to 7 days); one at a warehouse adds a day to inter-warehouse transfers network-wide. It then compares no action, triple safety stock and a backup supplier.
+
+Only the alerts are real. The sites are illustrative, the network is simulated, and the alert-to-disruption mapping is an assumption.
+
 ## Architecture
 
 1. **Simulation engine** generates demand, fulfillment, stockouts, transfers, purchase orders, receipts, and costs. Accepts a `DisruptionConfig` for supplier shutdowns, demand spikes, and transfer delays.
@@ -105,6 +111,7 @@ streamlit run streamlit_app.py
 
 | Method | Path | Description |
 |--------|------|-------------|
+| `GET`  | `/live/assess` | Compare responses to active weather alerts |
 | `POST` | `/simulation/run` | Run a baseline simulation |
 | `POST` | `/simulation/scenario` | Run a disruption scenario and compare to baseline |
 | `GET`  | `/simulation/scenarios` | List all scenario runs |
@@ -173,7 +180,7 @@ make lint    # ruff check .
 pytest -q
 ```
 
-48 tests covering simulation, run-history isolation, recovery analytics, disruption engine, API endpoints, and edge cases.
+53 tests covering simulation, run-history isolation, recovery analytics, disruption engine, API endpoints, and edge cases.
 
 ## License
 

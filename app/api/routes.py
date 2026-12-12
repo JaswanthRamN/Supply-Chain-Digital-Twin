@@ -19,6 +19,8 @@ from app.api.schemas import (
 )
 from app.core.config import settings
 from app.db.session import get_db
+from app.live import assess as live_assess
+from app.live import weather
 from app.services import query as svc
 from app.services import scenario as scn_svc
 from app.simulator.disruptions import DemandSpike, DisruptionConfig, SupplierShutdown, TransferDelay
@@ -31,6 +33,22 @@ router = APIRouter()
 @router.get("/health", tags=["Utility"])
 def health():
     return {"status": "ok"}
+
+
+@router.get("/live/assess", tags=["Live"])
+def assess_live_weather():
+    """Check active weather alerts at every site and, if any, compare responses."""
+    alerts, failed = weather.fetch_alerts()
+    if len(failed) == len(weather.SITES):
+        raise HTTPException(status_code=502, detail="The National Weather Service API could not be reached.")
+    return {
+        "alerts": [
+            {"site": a.site.city, "kind": a.site.kind, "event": a.event, "severity": a.severity, "days": a.days}
+            for a in alerts
+        ],
+        "unchecked_sites": failed,
+        "comparison": live_assess.compare_responses(alerts) if alerts else [],
+    }
 
 
 @router.post("/simulation/run", response_model=SimulationResult, tags=["Simulation"])

@@ -195,7 +195,7 @@ make lint    # ruff check .
 pytest -q
 ```
 
-64 tests covering simulation, run-history isolation, recovery analytics, disruption engine, API endpoints, and edge cases.
+65 tests covering simulation, run-history isolation, recovery analytics, disruption engine, API endpoints, and edge cases.
 
 ## License
 

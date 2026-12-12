@@ -103,9 +103,9 @@ def get_events(
     if supplier_id:
         stmt = stmt.where(SupplyChainEvent.supplier_id == supplier_id)
     if date_from:
-        stmt = stmt.where(func.date(SupplyChainEvent.event_time) >= date_from.isoformat())
+        stmt = stmt.where(func.date(SupplyChainEvent.event_time) >= date_from)
     if date_to:
-        stmt = stmt.where(func.date(SupplyChainEvent.event_time) <= date_to.isoformat())
+        stmt = stmt.where(func.date(SupplyChainEvent.event_time) <= date_to)
     return list(db.scalars(stmt).all())
 
 

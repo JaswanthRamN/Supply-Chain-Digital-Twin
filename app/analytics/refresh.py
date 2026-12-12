@@ -46,7 +46,7 @@ def refresh_analytics(db: Session, run_id: str) -> None:
         }
 
         for warehouse in warehouses:
-            def event_quantity(event_type: str, wh_id: int = warehouse.id, d: str = day.isoformat()) -> int:
+            def event_quantity(event_type: str, wh_id: int = warehouse.id, d: date = day) -> int:
                 return int(
                     db.scalar(
                         select(func.coalesce(func.sum(SupplyChainEvent.quantity), 0)).where(
@@ -59,7 +59,7 @@ def refresh_analytics(db: Session, run_id: str) -> None:
                     or 0
                 )
 
-            def event_cost(event_type: str, wh_id: int = warehouse.id, d: str = day.isoformat()) -> Decimal:
+            def event_cost(event_type: str, wh_id: int = warehouse.id, d: date = day) -> Decimal:
                 return _decimal(
                     db.scalar(
                         select(func.coalesce(func.sum(SupplyChainEvent.cost), 0)).where(

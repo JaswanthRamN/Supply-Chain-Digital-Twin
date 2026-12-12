@@ -108,6 +108,16 @@ with st.sidebar:
     closed_from = st.date_input("Closed from", value=date(2026, 1, 5), key="closed_from")
     closed_to = st.date_input("Closed to", value=date(2026, 1, 10), key="closed_to")
 
+    st.subheader("Supplier capacity cut (optional)")
+    cap_id = st.number_input("Capacity supplier ID (0 = none)", min_value=0, max_value=5, value=0)
+    cap_pct = st.slider("Share of each order shipped (%)", 0, 100, 50)
+    cap_from = st.date_input("Cut from", value=date(2026, 1, 5), key="cap_from")
+    cap_to = st.date_input("Cut to", value=date(2026, 1, 10), key="cap_to")
+    st.subheader("Inventory loss (optional)")
+    loss_id = st.number_input("Loss warehouse ID (0 = none)", min_value=0, max_value=3, value=0)
+    loss_pct = st.slider("Share of stock lost (%)", 1, 100, 50)
+    loss_date = st.date_input("Loss date", value=date(2026, 1, 10), key="loss_date")
+
     if st.button("▶ Run disruption scenario"):
         body: dict = {
             "name": scn_name,
@@ -144,6 +154,17 @@ with st.sidebar:
             "warehouse_shutdowns": (
                 [{"warehouse_id": closed_id, "start_date": str(closed_from), "end_date": str(closed_to)}]
                 if closed_id > 0
+                else []
+            ),
+            "capacity_reductions": (
+                [{"supplier_id": cap_id, "capacity": cap_pct / 100,
+                  "start_date": str(cap_from), "end_date": str(cap_to)}]
+                if cap_id > 0
+                else []
+            ),
+            "inventory_losses": (
+                [{"warehouse_id": loss_id, "fraction": loss_pct / 100, "loss_date": str(loss_date)}]
+                if loss_id > 0
                 else []
             ),
         }
@@ -341,6 +362,7 @@ try:
         "PURCHASE_ORDER_CREATED",
         "SHIPMENT_RECEIVED",
         "INVENTORY_TRANSFER",
+        "INVENTORY_LOSS",
     ]
     selected_event_type = st.selectbox("Recent event filter", ["ALL", *event_types])
     event_path = "/events?limit=200"

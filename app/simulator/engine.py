@@ -30,6 +30,7 @@ from app.simulator.events import (
     DEMAND_CREATED,
     DEMAND_FULFILLED,
     HOLDING_COST,
+    INVENTORY_LOSS,
     INVENTORY_TRANSFER,
     PURCHASE_ORDER_CREATED,
     SHIPMENT_RECEIVED,
@@ -46,6 +47,7 @@ class ScheduledReceipt:
     supplier_id: int
     quantity: int
     purchase_order_reference: str
+    ordered: int | None = None  # set when the supplier short-ships an order
 
 
 class DigitalTwinSimulator:
@@ -210,7 +212,7 @@ class DigitalTwinSimulator:
                     if self.disruptions.is_warehouse_shutdown(day, receipt.warehouse_id):
                         arrivals[day + timedelta(days=1)].append(receipt)  # held until reopening
                         continue
-                    on_order[key] -= receipt.quantity
+                    on_order[key] -= receipt.quantity if receipt.ordered is None else receipt.ordered
                     inventory[key] += receipt.quantity
                     self._add_event(
                         event_time=ts,
@@ -236,7 +238,27 @@ class DigitalTwinSimulator:
                             reference=receipt.purchase_order_reference,
                         )
 
-                transfer_extra = self.disruptions.transfer_extra_days(day)
+                for loss in self.disruptions.inventory_losses:
+                    if loss.loss_date != day:
+                        continue
+                    for sku in skus:
+                        if (loss.sku_ids and sku.id not in loss.sku_ids) or (
+                            loss.supplier_ids and sku.supplier_id not in loss.supplier_ids
+                        ):
+                            continue
+                        key = (loss.warehouse_id, sku.id)
+                        if key not in inventory:
+                            continue
+                        lost = round(inventory[key] * loss.fraction)
+                        inventory[key] -= lost
+                        self._add_event(
+                            event_time=ts,
+                            event_type=INVENTORY_LOSS,
+                            warehouse_id=loss.warehouse_id,
+                            sku_id=sku.id,
+                            quantity=lost,
+                            cost=sku.unit_cost * lost,
+                        )
 
                 for warehouse in warehouses:
                     closed = self.disruptions.is_warehouse_shutdown(day, warehouse.id)
@@ -281,6 +303,7 @@ class DigitalTwinSimulator:
                             transferable = max(0, inventory[donor_key] - sku.reorder_point) if donor else 0
                             transfer_qty = min(shortage, transferable)
                             if transfer_qty:
+                                transfer_extra = self.disruptions.transfer_extra_days(day, warehouse.id, sku.id)
                                 if transfer_extra > 0:
                                     arrival_date = day + timedelta(days=transfer_extra)
                                     arrivals[arrival_date].append(
@@ -345,7 +368,7 @@ class DigitalTwinSimulator:
                         supplier = suppliers[sku.supplier_id]
                         reorder_at = self.mitigations.reorder_point(sku.reorder_point, supplier.id)
                         if not closed and inventory_position <= reorder_at:
-                            is_down = self.disruptions.is_supplier_shutdown(day, supplier.id)
+                            is_down = self.disruptions.is_supplier_shutdown(day, supplier.id, sku.id, warehouse.id)
                             backup = self.mitigations.backup_for(supplier.id) if is_down else None
                             if is_down and backup is None:
                                 self._add_event(
@@ -375,14 +398,23 @@ class DigitalTwinSimulator:
                                     if self.supply_rng.random() <= reliability
                                     else self.supply_rng.randint(1, 4)
                                 )
-                                lead_time += self.disruptions.lead_time_extra_days(day, supplier.id)
+                                lead_time += self.disruptions.lead_time_extra_days(
+                                    day, supplier.id, sku.id, warehouse.id
+                                )
+                                capacity = (
+                                    1.0
+                                    if backup
+                                    else self.disruptions.supplier_capacity(day, supplier.id, sku.id, warehouse.id)
+                                )
+                                shipped = round(sku.reorder_qty * capacity)
                                 arrival_date = day + timedelta(days=lead_time + delay_days)
                                 arrivals[arrival_date].append(
                                     ScheduledReceipt(
                                         warehouse_id=warehouse.id,
                                         sku_id=sku.id,
                                         supplier_id=supplier.id,
-                                        quantity=sku.reorder_qty,
+                                        quantity=shipped,
+                                        ordered=sku.reorder_qty,
                                         purchase_order_reference=po_reference,
                                     )
                                 )
@@ -399,6 +431,7 @@ class DigitalTwinSimulator:
                                     details={
                                         "expected_arrival_date": arrival_date.isoformat(),
                                         "backup_supplier": backup is not None,
+                                        "shipped_quantity": shipped,
                                         "delay_days": delay_days,
                                     },
                                 )

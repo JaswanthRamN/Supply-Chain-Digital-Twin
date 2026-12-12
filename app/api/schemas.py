@@ -158,37 +158,48 @@ class SimulationRunOut(_ORM):
     completed_at: datetime | None
 
 
-class SupplierShutdownIn(BaseModel):
-    supplier_id: int
+class _Window(BaseModel):
     start_date: date
     end_date: date
 
 
-class DemandSpikeIn(BaseModel):
-    multiplier: float = Field(gt=0)
-    start_date: date
-    end_date: date
+class _Targeted(_Window):
     sku_ids: list[int] = Field(default_factory=list)
     warehouse_ids: list[int] = Field(default_factory=list)
 
 
-class TransferDelayIn(BaseModel):
-    extra_days: int = Field(ge=1)
-    start_date: date
-    end_date: date
+class SupplierShutdownIn(_Targeted):
+    supplier_id: int
 
 
-class LeadTimeIncreaseIn(BaseModel):
+class DemandSpikeIn(_Targeted):
+    multiplier: float = Field(gt=0)
+
+
+class TransferDelayIn(_Targeted):
     extra_days: int = Field(ge=1)
-    start_date: date
-    end_date: date
+
+
+class LeadTimeIncreaseIn(_Targeted):
+    extra_days: int = Field(ge=1)
     supplier_ids: list[int] = Field(default_factory=list)
 
 
-class WarehouseShutdownIn(BaseModel):
+class CapacityReductionIn(_Targeted):
+    supplier_id: int
+    capacity: float = Field(ge=0, le=1)
+
+
+class WarehouseShutdownIn(_Window):
     warehouse_id: int
-    start_date: date
-    end_date: date
+
+
+class InventoryLossIn(BaseModel):
+    warehouse_id: int
+    fraction: float = Field(gt=0, le=1)
+    loss_date: date
+    sku_ids: list[int] = Field(default_factory=list)
+    supplier_ids: list[int] = Field(default_factory=list)
 
 
 class ScenarioRequest(BaseModel):
@@ -202,6 +213,8 @@ class ScenarioRequest(BaseModel):
     transfer_delays: list[TransferDelayIn] = Field(default_factory=list)
     lead_time_increases: list[LeadTimeIncreaseIn] = Field(default_factory=list)
     warehouse_shutdowns: list[WarehouseShutdownIn] = Field(default_factory=list)
+    capacity_reductions: list[CapacityReductionIn] = Field(default_factory=list)
+    inventory_losses: list[InventoryLossIn] = Field(default_factory=list)
 
 
 class ScenarioRunOut(_ORM):

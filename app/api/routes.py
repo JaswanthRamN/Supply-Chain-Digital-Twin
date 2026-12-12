@@ -24,8 +24,10 @@ from app.live import weather
 from app.services import query as svc
 from app.services import scenario as scn_svc
 from app.simulator.disruptions import (
+    CapacityReduction,
     DemandSpike,
     DisruptionConfig,
+    InventoryLoss,
     LeadTimeIncrease,
     SupplierShutdown,
     TransferDelay,
@@ -35,6 +37,16 @@ from app.simulator.engine import DigitalTwinSimulator
 from app.simulator.events import EventType
 
 router = APIRouter()
+
+DISRUPTION_TYPES = {
+    "supplier_shutdowns": SupplierShutdown,
+    "demand_spikes": DemandSpike,
+    "transfer_delays": TransferDelay,
+    "lead_time_increases": LeadTimeIncrease,
+    "warehouse_shutdowns": WarehouseShutdown,
+    "capacity_reductions": CapacityReduction,
+    "inventory_losses": InventoryLoss,
+}
 
 
 @router.get("/health", tags=["Utility"])
@@ -80,34 +92,10 @@ def run_scenario(
     db: Session = Depends(get_db),
 ):
     disruptions = DisruptionConfig(
-        supplier_shutdowns=[
-            SupplierShutdown(
-                supplier_id=s.supplier_id,
-                start_date=s.start_date,
-                end_date=s.end_date,
-            )
-            for s in body.supplier_shutdowns
-        ],
-        demand_spikes=[
-            DemandSpike(
-                multiplier=d.multiplier,
-                start_date=d.start_date,
-                end_date=d.end_date,
-                sku_ids=d.sku_ids,
-                warehouse_ids=d.warehouse_ids,
-            )
-            for d in body.demand_spikes
-        ],
-        transfer_delays=[
-            TransferDelay(
-                extra_days=t.extra_days,
-                start_date=t.start_date,
-                end_date=t.end_date,
-            )
-            for t in body.transfer_delays
-        ],
-        lead_time_increases=[LeadTimeIncrease(**item.model_dump()) for item in body.lead_time_increases],
-        warehouse_shutdowns=[WarehouseShutdown(**item.model_dump()) for item in body.warehouse_shutdowns],
+        **{
+            key: [kind(**item.model_dump()) for item in getattr(body, key)]
+            for key, kind in DISRUPTION_TYPES.items()
+        }
     )
     return scn_svc.run_scenario(
         db,

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import asdict
 from datetime import date
 from decimal import Decimal
 
@@ -46,17 +47,6 @@ def _aggregate(kpis: list[dict]) -> dict:
     }
 
 
-def _disruption_end(disruptions: DisruptionConfig) -> date | None:
-    end_dates = [
-        *(item.end_date for item in disruptions.supplier_shutdowns),
-        *(item.end_date for item in disruptions.demand_spikes),
-        *(item.end_date for item in disruptions.transfer_delays),
-        *(item.end_date for item in disruptions.lead_time_increases),
-        *(item.end_date for item in disruptions.warehouse_shutdowns),
-    ]
-    return max(end_dates) if end_dates else None
-
-
 def _recovery_days(
     baseline_kpis: list[dict],
     scenario_kpis: list[dict],
@@ -67,7 +57,7 @@ def _recovery_days(
     Returns the first day of the first run of ``RECOVERY_STREAK_DAYS`` consecutive
     days at or above baseline, or None if that never happens inside the window.
     """
-    disruption_end = _disruption_end(disruptions)
+    disruption_end = disruptions.end_date()
     if disruption_end is None:
         return 0
 
@@ -146,53 +136,7 @@ def run_scenario(
         end_date=date.fromisoformat(scenario_kpis[-1]["kpi_date"]) if scenario_kpis else start_date,
         baseline_run_id=baseline_result["run_id"] if baseline_result else None,
         scenario_run_id=scenario_result["run_id"],
-        disruption_config=json.dumps(
-            {
-                "supplier_shutdowns": [
-                    {
-                        "supplier_id": s.supplier_id,
-                        "start_date": str(s.start_date),
-                        "end_date": str(s.end_date),
-                    }
-                    for s in disruptions.supplier_shutdowns
-                ],
-                "demand_spikes": [
-                    {
-                        "multiplier": d.multiplier,
-                        "start_date": str(d.start_date),
-                        "end_date": str(d.end_date),
-                        "sku_ids": d.sku_ids,
-                        "warehouse_ids": d.warehouse_ids,
-                    }
-                    for d in disruptions.demand_spikes
-                ],
-                "transfer_delays": [
-                    {
-                        "extra_days": t.extra_days,
-                        "start_date": str(t.start_date),
-                        "end_date": str(t.end_date),
-                    }
-                    for t in disruptions.transfer_delays
-                ],
-                "lead_time_increases": [
-                    {
-                        "extra_days": item.extra_days,
-                        "start_date": str(item.start_date),
-                        "end_date": str(item.end_date),
-                        "supplier_ids": item.supplier_ids,
-                    }
-                    for item in disruptions.lead_time_increases
-                ],
-                "warehouse_shutdowns": [
-                    {
-                        "warehouse_id": item.warehouse_id,
-                        "start_date": str(item.start_date),
-                        "end_date": str(item.end_date),
-                    }
-                    for item in disruptions.warehouse_shutdowns
-                ],
-            }
-        ),
+        disruption_config=json.dumps(asdict(disruptions), default=str),
         delta_fill_rate=delta_fill_rate,
         delta_total_cost=delta_total_cost,
         delta_stockout_units=delta_stockout_units,

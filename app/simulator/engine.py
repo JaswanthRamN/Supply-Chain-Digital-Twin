@@ -36,6 +36,7 @@ from app.simulator.events import (
     STOCKOUT,
     SUPPLIER_DELAY,
 )
+from app.simulator.mitigations import MitigationConfig
 
 
 @dataclass(frozen=True)
@@ -50,12 +51,24 @@ class ScheduledReceipt:
 class DigitalTwinSimulator:
     """Deterministic synthetic supply-chain simulation with preserved run history."""
 
-    def __init__(self, db: Session, seed: int = 42, disruptions: DisruptionConfig | None = None):
+    def __init__(
+        self,
+        db: Session,
+        seed: int = 42,
+        disruptions: DisruptionConfig | None = None,
+        mitigations: MitigationConfig | None = None,
+    ):
         self.db = db
         self.seed = seed
-        self.rng = random.Random(seed)
+        self._reset_random_streams()
+        self.mitigations = mitigations or MitigationConfig()
         self.disruptions = disruptions or DisruptionConfig()
         self.run_id: str | None = None
+
+    def _reset_random_streams(self) -> None:
+        """Keep demand independent of supply events so paired runs see identical demand."""
+        self.demand_rng = random.Random(f"{self.seed}:demand")
+        self.supply_rng = random.Random(f"{self.seed}:supply")
 
     def seed_master_data(self) -> None:
         if self.db.scalar(select(Warehouse.id).limit(1)):
@@ -158,7 +171,7 @@ class DigitalTwinSimulator:
         # normal simulation no longer deletes prior results.
         _ = reset
 
-        self.rng = random.Random(self.seed)
+        self._reset_random_streams()
         self.seed_master_data()
 
         start = start_date or date(2026, 1, 1)
@@ -182,7 +195,7 @@ class DigitalTwinSimulator:
             skus = list(self.db.scalars(select(SKU).order_by(SKU.id)).all())
             suppliers = {s.id: s for s in self.db.scalars(select(Supplier)).all()}
 
-            inventory = {(w.id, s.id): self.rng.randint(70, 150) for w in warehouses for s in skus}
+            inventory = {(w.id, s.id): self.demand_rng.randint(70, 150) for w in warehouses for s in skus}
             backorders = defaultdict(int)
             on_order = defaultdict(int)
             arrivals: dict[date, list[ScheduledReceipt]] = defaultdict(list)
@@ -225,7 +238,7 @@ class DigitalTwinSimulator:
                 for warehouse in warehouses:
                     for sku in skus:
                         key = (warehouse.id, sku.id)
-                        base_demand = max(0, int(self.rng.gauss(7 + sku.id % 5, 3)))
+                        base_demand = max(0, int(self.demand_rng.gauss(7 + sku.id % 5, 3)))
                         multiplier = self.disruptions.demand_multiplier(day, sku.id, warehouse.id)
                         demand = max(0, int(base_demand * multiplier))
 
@@ -319,9 +332,11 @@ class DigitalTwinSimulator:
                             )
 
                         inventory_position = inventory[key] + on_order[key] - backorders[key]
-                        if inventory_position <= sku.reorder_point:
-                            supplier = suppliers[sku.supplier_id]
-                            if self.disruptions.is_supplier_shutdown(day, supplier.id):
+                        supplier = suppliers[sku.supplier_id]
+                        if inventory_position <= self.mitigations.reorder_point(sku.reorder_point, supplier.id):
+                            is_down = self.disruptions.is_supplier_shutdown(day, supplier.id)
+                            backup = self.mitigations.backup_for(supplier.id) if is_down else None
+                            if is_down and backup is None:
                                 self._add_event(
                                     event_time=ts,
                                     event_type=SUPPLIER_DELAY,
@@ -338,14 +353,18 @@ class DigitalTwinSimulator:
                             else:
                                 po_sequence += 1
                                 po_reference = f"PO-{day:%Y%m%d}-{po_sequence:05d}"
+                                reliability = backup.reliability if backup else supplier.reliability
+                                lead_time = backup.lead_time_days if backup else supplier.base_lead_time_days
+                                po_cost = Decimal("35.00")
+                                if backup:
+                                    premium = sku.unit_cost * sku.reorder_qty * Decimal(str(backup.price_premium))
+                                    po_cost += premium.quantize(Decimal("0.01"))
                                 delay_days = (
                                     0
-                                    if self.rng.random() <= supplier.reliability
-                                    else self.rng.randint(1, 4)
+                                    if self.supply_rng.random() <= reliability
+                                    else self.supply_rng.randint(1, 4)
                                 )
-                                arrival_date = day + timedelta(
-                                    days=supplier.base_lead_time_days + delay_days
-                                )
+                                arrival_date = day + timedelta(days=lead_time + delay_days)
                                 arrivals[arrival_date].append(
                                     ScheduledReceipt(
                                         warehouse_id=warehouse.id,
@@ -363,10 +382,11 @@ class DigitalTwinSimulator:
                                     sku_id=sku.id,
                                     supplier_id=supplier.id,
                                     quantity=sku.reorder_qty,
-                                    cost=Decimal("35.00"),
+                                    cost=po_cost,
                                     reference=po_reference,
                                     details={
                                         "expected_arrival_date": arrival_date.isoformat(),
+                                        "backup_supplier": backup is not None,
                                         "delay_days": delay_days,
                                     },
                                 )

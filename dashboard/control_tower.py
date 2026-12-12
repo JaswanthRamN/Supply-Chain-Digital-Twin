@@ -99,6 +99,15 @@ with st.sidebar:
     xfer_from = st.date_input("Delay from", value=date(2026, 1, 5), key="xfer_from")
     xfer_to = st.date_input("Delay to", value=date(2026, 1, 10), key="xfer_to")
 
+    st.subheader("Longer lead times (optional)")
+    lead_days = st.number_input("Extra lead-time days (0 = none)", min_value=0, value=0)
+    lead_from = st.date_input("Increase from", value=date(2026, 1, 5), key="lead_from")
+    lead_to = st.date_input("Increase to", value=date(2026, 1, 10), key="lead_to")
+    st.subheader("Warehouse shutdown (optional)")
+    closed_id = st.number_input("Warehouse ID (0 = none)", min_value=0, max_value=3, value=0)
+    closed_from = st.date_input("Closed from", value=date(2026, 1, 5), key="closed_from")
+    closed_to = st.date_input("Closed to", value=date(2026, 1, 10), key="closed_to")
+
     if st.button("▶ Run disruption scenario"):
         body: dict = {
             "name": scn_name,
@@ -125,6 +134,16 @@ with st.sidebar:
             "transfer_delays": (
                 [{"extra_days": xfer_days, "start_date": str(xfer_from), "end_date": str(xfer_to)}]
                 if xfer_days > 0
+                else []
+            ),
+            "lead_time_increases": (
+                [{"extra_days": lead_days, "start_date": str(lead_from), "end_date": str(lead_to)}]
+                if lead_days > 0
+                else []
+            ),
+            "warehouse_shutdowns": (
+                [{"warehouse_id": closed_id, "start_date": str(closed_from), "end_date": str(closed_to)}]
+                if closed_id > 0
                 else []
             ),
         }

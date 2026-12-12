@@ -23,7 +23,14 @@ from app.live import assess as live_assess
 from app.live import weather
 from app.services import query as svc
 from app.services import scenario as scn_svc
-from app.simulator.disruptions import DemandSpike, DisruptionConfig, SupplierShutdown, TransferDelay
+from app.simulator.disruptions import (
+    DemandSpike,
+    DisruptionConfig,
+    LeadTimeIncrease,
+    SupplierShutdown,
+    TransferDelay,
+    WarehouseShutdown,
+)
 from app.simulator.engine import DigitalTwinSimulator
 from app.simulator.events import EventType
 
@@ -99,6 +106,8 @@ def run_scenario(
             )
             for t in body.transfer_delays
         ],
+        lead_time_increases=[LeadTimeIncrease(**item.model_dump()) for item in body.lead_time_increases],
+        warehouse_shutdowns=[WarehouseShutdown(**item.model_dump()) for item in body.warehouse_shutdowns],
     )
     return scn_svc.run_scenario(
         db,

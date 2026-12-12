@@ -51,6 +51,8 @@ def _disruption_end(disruptions: DisruptionConfig) -> date | None:
         *(item.end_date for item in disruptions.supplier_shutdowns),
         *(item.end_date for item in disruptions.demand_spikes),
         *(item.end_date for item in disruptions.transfer_delays),
+        *(item.end_date for item in disruptions.lead_time_increases),
+        *(item.end_date for item in disruptions.warehouse_shutdowns),
     ]
     return max(end_dates) if end_dates else None
 
@@ -171,6 +173,23 @@ def run_scenario(
                         "end_date": str(t.end_date),
                     }
                     for t in disruptions.transfer_delays
+                ],
+                "lead_time_increases": [
+                    {
+                        "extra_days": item.extra_days,
+                        "start_date": str(item.start_date),
+                        "end_date": str(item.end_date),
+                        "supplier_ids": item.supplier_ids,
+                    }
+                    for item in disruptions.lead_time_increases
+                ],
+                "warehouse_shutdowns": [
+                    {
+                        "warehouse_id": item.warehouse_id,
+                        "start_date": str(item.start_date),
+                        "end_date": str(item.end_date),
+                    }
+                    for item in disruptions.warehouse_shutdowns
                 ],
             }
         ),

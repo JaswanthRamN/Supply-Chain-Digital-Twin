@@ -149,11 +149,24 @@ curl -X POST http://localhost:8000/simulation/scenario \
   }'
 ```
 
-Supported disruption types:
+Supported disruption types (an empty id list means all):
+
+| Type | Can be targeted by |
+| --- | --- |
+| Demand spike | warehouse, SKU, dates |
+| Supplier shutdown | supplier, warehouse, SKU, dates |
+| Supplier capacity reduction | supplier, warehouse, SKU, dates |
+| Lead-time increase | supplier, warehouse, SKU, dates |
+| Transfer delay | receiving warehouse, SKU, dates |
+| Warehouse shutdown | warehouse, dates |
+| Inventory loss | warehouse, supplier, SKU, one date |
+
 - **`supplier_shutdowns`** — block a supplier from fulfilling POs for a date window
 - **`demand_spikes`** — multiply demand for specific SKUs/warehouses by a factor
 - **`transfer_delays`** — add extra lead-time days to inter-warehouse transfers
 - **`lead_time_increases`** — add days to purchase orders placed in the window, for all or selected suppliers
+- **`capacity_reductions`** — the supplier ships only a share (`capacity`) of each order; the rest is cancelled when the shipment arrives
+- **`inventory_losses`** — remove a share (`fraction`) of on-hand stock on one day. The lost value is recorded on the `INVENTORY_LOSS` event but not added to KPI total cost
 - **`warehouse_shutdowns`** — close a warehouse: it cannot ship, receive, order or donate stock. Other warehouses can cover its demand, and inbound receipts are held until it reopens
 
 Response includes the preserved `baseline_run_id` and `scenario_run_id`, plus `delta_fill_rate`, `delta_total_cost`, `delta_stockout_units`, and `recovery_days`. Baseline and scenario runs use the same seed and simulation window so the comparison is controlled.
@@ -182,7 +195,7 @@ make lint    # ruff check .
 pytest -q
 ```
 
-58 tests covering simulation, run-history isolation, recovery analytics, disruption engine, API endpoints, and edge cases.
+64 tests covering simulation, run-history isolation, recovery analytics, disruption engine, API endpoints, and edge cases.
 
 ## License
 

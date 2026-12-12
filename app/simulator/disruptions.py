@@ -31,11 +31,46 @@ class TransferDelay:
 
 
 @dataclass
+class LeadTimeIncrease:
+    """Add days to purchase orders placed during the window."""
+    extra_days: int
+    start_date: date
+    end_date: date
+    supplier_ids: list[int] = field(default_factory=list)  # empty = all suppliers
+
+
+@dataclass
+class WarehouseShutdown:
+    """Close a warehouse: it cannot ship, receive, order or donate stock."""
+    warehouse_id: int
+    start_date: date
+    end_date: date
+
+
+@dataclass
 class DisruptionConfig:
     """Collection of disruptions applied during a scenario simulation run."""
     supplier_shutdowns: list[SupplierShutdown] = field(default_factory=list)
     demand_spikes: list[DemandSpike] = field(default_factory=list)
     transfer_delays: list[TransferDelay] = field(default_factory=list)
+
+    lead_time_increases: list[LeadTimeIncrease] = field(default_factory=list)
+    warehouse_shutdowns: list[WarehouseShutdown] = field(default_factory=list)
+
+    def lead_time_extra_days(self, sim_date: date, supplier_id: int) -> int:
+        """Total extra lead time for an order placed on this date."""
+        return sum(
+            item.extra_days
+            for item in self.lead_time_increases
+            if item.start_date <= sim_date <= item.end_date
+            and (not item.supplier_ids or supplier_id in item.supplier_ids)
+        )
+
+    def is_warehouse_shutdown(self, sim_date: date, warehouse_id: int) -> bool:
+        return any(
+            item.warehouse_id == warehouse_id and item.start_date <= sim_date <= item.end_date
+            for item in self.warehouse_shutdowns
+        )
 
     def demand_multiplier(self, sim_date: date, sku_id: int, warehouse_id: int) -> float:
         """Return the combined demand multiplier for a given date/sku/warehouse."""

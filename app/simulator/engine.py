@@ -207,6 +207,9 @@ class DigitalTwinSimulator:
 
                 for receipt in arrivals.pop(day, []):
                     key = (receipt.warehouse_id, receipt.sku_id)
+                    if self.disruptions.is_warehouse_shutdown(day, receipt.warehouse_id):
+                        arrivals[day + timedelta(days=1)].append(receipt)  # held until reopening
+                        continue
                     on_order[key] -= receipt.quantity
                     inventory[key] += receipt.quantity
                     self._add_event(
@@ -236,13 +239,14 @@ class DigitalTwinSimulator:
                 transfer_extra = self.disruptions.transfer_extra_days(day)
 
                 for warehouse in warehouses:
+                    closed = self.disruptions.is_warehouse_shutdown(day, warehouse.id)
                     for sku in skus:
                         key = (warehouse.id, sku.id)
                         base_demand = max(0, int(self.demand_rng.gauss(7 + sku.id % 5, 3)))
                         multiplier = self.disruptions.demand_multiplier(day, sku.id, warehouse.id)
                         demand = max(0, int(base_demand * multiplier))
 
-                        available = inventory[key]
+                        available = 0 if closed else inventory[key]
                         fulfilled = min(available, demand)
                         shortage = demand - fulfilled
                         inventory[key] -= fulfilled
@@ -264,11 +268,17 @@ class DigitalTwinSimulator:
 
                         if shortage:
                             donor = max(
-                                (candidate for candidate in warehouses if candidate.id != warehouse.id),
+                                (
+                                    candidate
+                                    for candidate in warehouses
+                                    if candidate.id != warehouse.id
+                                    and not self.disruptions.is_warehouse_shutdown(day, candidate.id)
+                                ),
                                 key=lambda candidate: inventory[(candidate.id, sku.id)],
+                                default=None,
                             )
-                            donor_key = (donor.id, sku.id)
-                            transferable = max(0, inventory[donor_key] - sku.reorder_point)
+                            donor_key = (donor.id, sku.id) if donor else None
+                            transferable = max(0, inventory[donor_key] - sku.reorder_point) if donor else 0
                             transfer_qty = min(shortage, transferable)
                             if transfer_qty:
                                 if transfer_extra > 0:
@@ -333,7 +343,8 @@ class DigitalTwinSimulator:
 
                         inventory_position = inventory[key] + on_order[key] - backorders[key]
                         supplier = suppliers[sku.supplier_id]
-                        if inventory_position <= self.mitigations.reorder_point(sku.reorder_point, supplier.id):
+                        reorder_at = self.mitigations.reorder_point(sku.reorder_point, supplier.id)
+                        if not closed and inventory_position <= reorder_at:
                             is_down = self.disruptions.is_supplier_shutdown(day, supplier.id)
                             backup = self.mitigations.backup_for(supplier.id) if is_down else None
                             if is_down and backup is None:
@@ -364,6 +375,7 @@ class DigitalTwinSimulator:
                                     if self.supply_rng.random() <= reliability
                                     else self.supply_rng.randint(1, 4)
                                 )
+                                lead_time += self.disruptions.lead_time_extra_days(day, supplier.id)
                                 arrival_date = day + timedelta(days=lead_time + delay_days)
                                 arrivals[arrival_date].append(
                                     ScheduledReceipt(

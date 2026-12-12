@@ -178,6 +178,19 @@ class TransferDelayIn(BaseModel):
     end_date: date
 
 
+class LeadTimeIncreaseIn(BaseModel):
+    extra_days: int = Field(ge=1)
+    start_date: date
+    end_date: date
+    supplier_ids: list[int] = Field(default_factory=list)
+
+
+class WarehouseShutdownIn(BaseModel):
+    warehouse_id: int
+    start_date: date
+    end_date: date
+
+
 class ScenarioRequest(BaseModel):
     name: str
     days: int = Field(30, ge=1, le=365)
@@ -187,6 +200,8 @@ class ScenarioRequest(BaseModel):
     supplier_shutdowns: list[SupplierShutdownIn] = Field(default_factory=list)
     demand_spikes: list[DemandSpikeIn] = Field(default_factory=list)
     transfer_delays: list[TransferDelayIn] = Field(default_factory=list)
+    lead_time_increases: list[LeadTimeIncreaseIn] = Field(default_factory=list)
+    warehouse_shutdowns: list[WarehouseShutdownIn] = Field(default_factory=list)
 
 
 class ScenarioRunOut(_ORM):

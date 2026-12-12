@@ -153,6 +153,8 @@ Supported disruption types:
 - **`supplier_shutdowns`** — block a supplier from fulfilling POs for a date window
 - **`demand_spikes`** — multiply demand for specific SKUs/warehouses by a factor
 - **`transfer_delays`** — add extra lead-time days to inter-warehouse transfers
+- **`lead_time_increases`** — add days to purchase orders placed in the window, for all or selected suppliers
+- **`warehouse_shutdowns`** — close a warehouse: it cannot ship, receive, order or donate stock. Other warehouses can cover its demand, and inbound receipts are held until it reopens
 
 Response includes the preserved `baseline_run_id` and `scenario_run_id`, plus `delta_fill_rate`, `delta_total_cost`, `delta_stockout_units`, and `recovery_days`. Baseline and scenario runs use the same seed and simulation window so the comparison is controlled.
 
@@ -180,7 +182,7 @@ make lint    # ruff check .
 pytest -q
 ```
 
-53 tests covering simulation, run-history isolation, recovery analytics, disruption engine, API endpoints, and edge cases.
+58 tests covering simulation, run-history isolation, recovery analytics, disruption engine, API endpoints, and edge cases.
 
 ## License
 

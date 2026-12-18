@@ -4,6 +4,8 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.api.schemas import (
+    CopilotAnswerOut,
+    CopilotQuestion,
     DimensionsOut,
     InventorySnapshotOut,
     LowStockAlertOut,
@@ -17,6 +19,7 @@ from app.api.schemas import (
     SupplyChainEventOut,
     WarehouseKPIOut,
 )
+from app.copilot.agent import Copilot
 from app.core.config import settings
 from app.db.session import get_db
 from app.live import assess as live_assess
@@ -259,4 +262,17 @@ def dimensions(db: Session = Depends(get_db)):
         warehouses=raw["warehouses"],
         suppliers=raw["suppliers"],
         skus=raw["skus"],
+    )
+
+
+@router.post("/copilot/ask", response_model=CopilotAnswerOut, tags=["Copilot"])
+def copilot_ask(body: CopilotQuestion = Body(...), db: Session = Depends(get_db)):
+    """Answer a plain-English question from the simulation data (see app/copilot)."""
+    answer = Copilot(db, run_id=body.run_id).ask(body.question)
+    return CopilotAnswerOut(
+        answer=answer.text,
+        intent=answer.intent,
+        tools_used=answer.tools_used,
+        table=answer.table,
+        mode=answer.mode,
     )

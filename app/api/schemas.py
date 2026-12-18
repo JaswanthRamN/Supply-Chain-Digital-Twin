@@ -233,3 +233,16 @@ class ScenarioRunOut(_ORM):
     delta_stockout_units: int | None
     recovery_days: int | None
     kpi_snapshot: str | None
+
+
+class CopilotQuestion(BaseModel):
+    question: str = Field(min_length=2, max_length=500)
+    run_id: str | None = None
+
+
+class CopilotAnswerOut(BaseModel):
+    answer: str
+    intent: str
+    tools_used: list[str]
+    table: list[dict] | None = None
+    mode: str

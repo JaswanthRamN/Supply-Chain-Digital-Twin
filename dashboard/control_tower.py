@@ -191,6 +191,45 @@ try:
         st.info("No simulation data yet. Run a simulation from the sidebar.")
         st.stop()
 
+    # ── Copilot ───────────────────────────────────────────────────────────────
+    st.subheader("Ask the copilot")
+    st.caption(
+        "Answers come from the simulation data through fixed tools, not from a language model guessing. "
+        "What-if questions run fresh simulations (about 10 seconds)."
+    )
+    copilot_examples = [
+        "How is the network doing?",
+        "Why did fill rate drop?",
+        "Which SKUs are short the most?",
+        "What if supplier 2 goes down for 2 weeks?",
+        "What if demand doubles for 10 days?",
+    ]
+    example_cols = st.columns(len(copilot_examples))
+    clicked = None
+    for col, example in zip(example_cols, copilot_examples, strict=True):
+        if col.button(example, use_container_width=True):
+            clicked = example
+    with st.form("copilot_form", clear_on_submit=True):
+        typed = st.text_input("Or type a question", placeholder="What if supplier 3 runs at 40% capacity for 10 days?")
+        submitted = st.form_submit_button("Ask")
+    question = clicked or (typed.strip() if submitted and typed.strip() else None)
+    if question:
+        run_for_copilot = (st.session_state.get("run_id") or preloaded_run_id()) if DEMO_MODE else None
+        try:
+            with st.spinner("Working on it…"):
+                reply = post("/copilot/ask", json={"question": question, "run_id": run_for_copilot})
+            st.session_state.setdefault("copilot_history", []).insert(0, {"q": question, **reply})
+        except requests.RequestException as exc:
+            st.error(f"The copilot could not answer: {exc}")
+    for item in st.session_state.get("copilot_history", [])[:3]:
+        with st.container(border=True):
+            st.markdown(f"**{item['q']}**")
+            st.write(item["answer"])
+            if item.get("table"):
+                with st.expander("Data behind this answer"):
+                    st.dataframe(pd.DataFrame(item["table"]), use_container_width=True)
+            st.caption("Tools used: " + ", ".join(item["tools_used"] or ["none"]))
+
     # ── Live weather risk ─────────────────────────────────────────────────────
     with st.expander("Live weather risk"):
         st.caption(

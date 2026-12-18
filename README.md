@@ -56,13 +56,29 @@ The dashboard can check active [National Weather Service](https://www.weather.go
 
 Only the alerts are real. The sites are illustrative, the network is simulated, and the alert-to-disruption mapping is an assumption.
 
+## Copilot
+
+Ask the Control Tower questions in plain English, or call `POST /copilot/ask` with `{"question": "..."}`.
+
+- "How is the network doing?", "Why did fill rate drop?", "Which SKUs are short the most?", "Which items are running low?", "How did the last scenario compare to baseline?"
+- What-ifs: "What if supplier 2 goes down for 2 weeks?", "What if demand doubles for 10 days?", "What if the central warehouse closes for a week?", "What if supplier 3 runs at 40% capacity for 10 days?"
+
+A what-if runs fresh simulations in scratch databases (run history is untouched), compares no action, triple safety stock, a backup supplier and both together, and reports fill rate, stockouts and cost for each. It takes about 10 seconds.
+
+How it works: a deterministic parser maps the question to an intent, fixed tools in `app/copilot/tools.py` query the twin, and every number in the answer comes from those tools. The response lists the tools used and the table behind the answer. No API key or paid service is needed.
+
+Optional: set `ANTHROPIC_API_KEY` (and `COPILOT_MODEL`) and the same tool output is passed to a Claude model to phrase the answer. If the call fails, the rule-based text is returned. The prompt allows only the facts and table supplied.
+
+Limits: it understands the question shapes above, not free-form conversation, and it answers about the simulated network only. Capital tied up in safety stock is not priced into the cost comparison.
+
 ## Architecture
 
 1. **Simulation engine** generates demand, fulfillment, stockouts, transfers, purchase orders, receipts, and costs. Accepts a `DisruptionConfig` for supplier shutdowns, demand spikes, and transfer delays.
 2. **Operational store** uses SQLAlchemy and supports PostgreSQL in Docker plus SQLite for local development/tests.
 3. **Analytics layer** materialises daily warehouse and network KPI tables scoped by immutable simulation run IDs.
 4. **FastAPI service** exposes inventory, events, dimensions, simulation controls, run history, KPI endpoints, low-stock alerts, and scenario comparison.
-5. **Operations Control Tower** is a Streamlit dashboard with fill rate trends, per-warehouse charts, SKU stockout heatmaps, supplier performance, low-stock alerts, and a built-in scenario runner.
+5. **Copilot** (`app/copilot`) answers questions and runs what-ifs through grounded tools.
+6. **Operations Control Tower** is a Streamlit dashboard with fill rate trends, per-warehouse charts, SKU stockout heatmaps, supplier performance, low-stock alerts, and a built-in scenario runner.
 
 ## Quick start with Docker Compose
 
